@@ -27,23 +27,23 @@ namespace ImperialRome.EditorTools
 
         static readonly Dictionary<string, Def> Defs = new Dictionary<string, Def>
         {
-            { "MAT_Plaster_Roman_Aged_V02", new Def("worn_plaster_wall",       2f, new Color(1.00f, 0.93f, 0.80f)) },
-            { "MAT_Plaster_Roman_Aged_V03", new Def("red_plaster_weathered",   2f, new Color(1.00f, 0.88f, 0.82f)) },
-            { "MAT_Plaster_Roman_Aged_V04", new Def("yellow_plaster_02",       2f, new Color(1.00f, 0.86f, 0.70f)) },
-            { "MAT_Plaster_Roman_Aged_V05", new Def("worn_plaster_wall",       2f, new Color(0.96f, 0.96f, 0.93f)) },
-            { "MAT_Plaster_Roman_Aged_V06", new Def("red_plaster_weathered",   2f, new Color(0.95f, 0.75f, 0.62f)) },
+            { "MAT_Plaster_Roman_Aged_V02", new Def("worn_plaster_wall",       1.3f, new Color(1.00f, 0.93f, 0.80f)) },
+            { "MAT_Plaster_Roman_Aged_V03", new Def("red_plaster_weathered",   1.3f, new Color(1.00f, 0.88f, 0.82f)) },
+            { "MAT_Plaster_Roman_Aged_V04", new Def("yellow_plaster_02",       1.3f, new Color(1.00f, 0.86f, 0.70f)) },
+            { "MAT_Plaster_Roman_Aged_V05", new Def("worn_plaster_wall",       1.3f, new Color(0.96f, 0.96f, 0.93f)) },
+            { "MAT_Plaster_Roman_Aged_V06", new Def("red_plaster_weathered",   1.3f, new Color(0.95f, 0.75f, 0.62f)) },
             { "MAT_Plaster_Roman_Aged",     new Def("yellow_plaster_02",       2f, Color.white) },
             { "MAT_Roof_Terracotta_Tiles_V03", new Def("clay_roof_tiles",      2f, new Color(0.95f, 0.85f, 0.80f)) },
             { "MAT_Roof_Terracotta_Tiles_V04", new Def("clay_roof_tiles",      2f, Color.white) },
             { "MAT_Roof_Terracotta_Tiles",  new Def("clay_roof_tiles_02",      2f, Color.white) },
-            { "MAT_Stone_Limestone_Blocks", new Def("large_sandstone_blocks_01", 1.5f, new Color(1.00f, 0.97f, 0.90f)) },
-            { "MAT_Stone_Travertine_Blocks",new Def("white_sandstone_blocks_02", 1.5f, Color.white) },
-            { "MAT_Stone_CityWall_Ashlar",  new Def("sandstone_blocks_08",     1.5f, new Color(0.95f, 0.92f, 0.86f)) },
+            { "MAT_Stone_Limestone_Blocks", new Def("large_sandstone_blocks_01", 0.6f, new Color(1.00f, 0.97f, 0.90f)) },
+            { "MAT_Stone_Travertine_Blocks",new Def("white_sandstone_blocks_02", 0.6f, Color.white) },
+            { "MAT_Stone_CityWall_Ashlar",  new Def("sandstone_blocks_08",     0.6f, new Color(0.95f, 0.92f, 0.86f)) },
             { "MAT_Stone_Marble_Weathered", new Def("marble_01",               1f,  Color.white, 1.4f) },
             { "MAT_Stone_Paving_Basalt",    new Def("cobblestone_floor_08",    2f,  new Color(0.80f, 0.80f, 0.82f)) },
             { "MAT_Stone_Paving_Slabs",     new Def("rock_tile_floor",         2f,  Color.white) },
             { "MAT_Stone_Roman_Concrete_Faced", new Def("plaster_brick_01",    2f,  Color.white) },
-            { "MAT_Sand_Arena",             new Def("coast_sand_01",           3f,  new Color(1.00f, 0.95f, 0.85f)) },
+            { "MAT_Sand_Arena",             new Def("coast_sand_01",           3f,  new Color(0.88f, 0.82f, 0.72f)) },
             { "MAT_Soil_Path",              new Def("dry_ground_01",           2f,  Color.white) },
             { "MAT_Soil_Field",             new Def("brown_mud_dry",           2f,  Color.white) },
             { "MAT_Garden_Grass",           new Def("sparse_grass",            2f,  Color.white) },
@@ -112,11 +112,14 @@ namespace ImperialRome.EditorTools
                 var imp = AssetImporter.GetAtPath(path) as ModelImporter;
                 if (imp == null) continue;
                 bool changed = false;
-                var embedded = AssetDatabase.LoadAllAssetsAtPath(path).OfType<Material>().ToList();
+                // names of every source material: still-embedded ones plus those already remapped
+                var names = new HashSet<string>(AssetDatabase.LoadAllAssetsAtPath(path).OfType<Material>().Select(m => m.name));
+                foreach (var kv in imp.GetExternalObjectMap()) if (kv.Key.type == typeof(Material)) names.Add(kv.Key.name);
                 Bounds terrainBounds = default;
-                if (embedded.Any(m => m.name == TerrainMat)) terrainBounds = BoundsOfMaterial(path, TerrainMat);
-                foreach (var src in embedded)
+                if (names.Contains(TerrainMat)) terrainBounds = BoundsOfMaterial(path, TerrainMat);
+                foreach (var srcName in names)
                 {
+                    var src = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = srcName };
                     Material dst = null;
                     if (src.name == TerrainMat && sets.Contains(TerrainDetailSet)) dst = TerrainMaterial(src, terrainBounds);
                     else
@@ -124,8 +127,9 @@ namespace ImperialRome.EditorTools
                         var key = Defs.Keys.Where(k => src.name.StartsWith(k)).OrderByDescending(k => k.Length).FirstOrDefault();
                         if (key != null && sets.Contains(Defs[key].set)) dst = PbrMaterial(src.name, Defs[key]);
                     }
+                    Object.DestroyImmediate(src);
                     if (dst == null) continue;
-                    imp.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), src.name), dst);
+                    imp.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), srcName), dst);
                     changed = true; count++;
                 }
                 if (changed) imp.SaveAndReimport();
@@ -211,8 +215,7 @@ namespace ImperialRome.EditorTools
         static Material TerrainMaterial(Material src, Bounds bounds)
         {
             var m = NewOrLoad(src.name);
-            var bc = src.HasProperty("_BaseMap") ? src.GetTexture("_BaseMap") : src.mainTexture;
-            if (bc == null) bc = AssetDatabase.LoadAssetAtPath<Texture2D>(Root + "/Textures/T_Terrain_Main_BC.png");
+            Texture bc = AssetDatabase.LoadAssetAtPath<Texture2D>(Root + "/Textures/T_Terrain_Main_BC.png");
             m.SetTexture("_BaseMap", bc);
             m.SetColor("_BaseColor", Color.white);
             var tn = AssetDatabase.LoadAssetAtPath<Texture2D>(Root + "/Textures/T_Terrain_Main_N.png");
@@ -292,7 +295,7 @@ namespace ImperialRome.EditorTools
             sky.SetFloat("_AtmosphereThickness", 0.9f);
             sky.SetColor("_SkyTint", new Color(0.46f, 0.52f, 0.62f));
             sky.SetColor("_GroundColor", new Color(0.42f, 0.40f, 0.36f));
-            sky.SetFloat("_Exposure", 1.2f);
+            sky.SetFloat("_Exposure", 1.0f);
             EditorUtility.SetDirty(sky);
 
             var sun = Object.FindFirstObjectByType<Light>();
@@ -301,7 +304,7 @@ namespace ImperialRome.EditorTools
                 sun.name = "Sun";
                 sun.type = LightType.Directional;
                 sun.color = new Color(1f, 0.92f, 0.80f);
-                sun.intensity = 2.1f;
+                sun.intensity = 1.8f;
                 sun.shadows = LightShadows.Soft;
                 sun.shadowStrength = 1f;
                 sun.shadowNormalBias = 0.4f;
@@ -334,7 +337,7 @@ namespace ImperialRome.EditorTools
             }
             var tm = Comp<Tonemapping>(); tm.mode.Override(TonemappingMode.ACES);
             var bl = Comp<Bloom>(); bl.threshold.Override(1.1f); bl.intensity.Override(0.35f); bl.scatter.Override(0.65f);
-            var ca = Comp<ColorAdjustments>(); ca.postExposure.Override(0.25f); ca.contrast.Override(12f); ca.saturation.Override(6f);
+            var ca = Comp<ColorAdjustments>(); ca.postExposure.Override(-0.15f); ca.contrast.Override(16f); ca.saturation.Override(6f);
             var wb = Comp<WhiteBalance>(); wb.temperature.Override(7f); wb.tint.Override(2f);
             var smh = Comp<ShadowsMidtonesHighlights>(); smh.shadows.Override(new Vector4(0.97f, 0.99f, 1.06f, 0f)); smh.highlights.Override(new Vector4(1.04f, 1.0f, 0.95f, 0f));
             var vg = Comp<Vignette>(); vg.intensity.Override(0.2f); vg.smoothness.Override(0.45f);

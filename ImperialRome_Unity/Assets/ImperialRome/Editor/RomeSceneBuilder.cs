@@ -28,7 +28,7 @@ namespace ImperialRome.EditorTools
         static readonly Vector3 SpawnBlender = new Vector3(11.3f, 32.5f, 7.4f);   // forum plaza (Blender x, y, z)
 
         // bump to make every open editor rebuild Rome_Main once after the scripts change
-        const int BuildVersion = 8;
+        const int BuildVersion = 10;
         const string StarterDir = "Assets/Starter Assets/Runtime/ThirdPersonController";
         const string StarterPlayer = StarterDir + "/Prefabs/PlayerArmature.prefab";
         const string StarterFollowCam = StarterDir + "/Prefabs/PlayerFollowCamera.prefab";
@@ -347,9 +347,11 @@ namespace ImperialRome.EditorTools
                 string n = hit.collider.name;
                 if (n.Contains("Fountain") || n.Contains("Water") || n.Contains("Basin") || hit.normal.y < 0.95f) continue;
                 Vector3 feet = hit.point + Vector3.up * 0.05f;
-                if (Physics.CheckCapsule(feet + Vector3.up * 0.4f, feet + Vector3.up * 1.6f, 0.45f)) continue;
+                if (Physics.CheckCapsule(feet + Vector3.up * 0.7f, feet + Vector3.up * 1.6f, 0.4f)) continue;
+                Debug.Log($"[ImperialRome] spawn on {n} at {feet} (try {i})");
                 return feet;
             }
+            Debug.LogWarning("[ImperialRome] spawn search failed, using fallback");
             return B2U(SpawnBlender.x, SpawnBlender.y, SpawnBlender.z + 0.3f);
         }
 
