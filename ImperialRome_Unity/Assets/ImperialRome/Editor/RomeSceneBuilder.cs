@@ -28,7 +28,7 @@ namespace ImperialRome.EditorTools
         static readonly Vector3 SpawnBlender = new Vector3(11.3f, 32.5f, 7.4f);   // forum plaza (Blender x, y, z)
 
         // bump to make every open editor rebuild Rome_Main once after the scripts change
-        const int BuildVersion = 14;
+        const int BuildVersion = 16;
         const string StarterDir = "Assets/Starter Assets/Runtime/ThirdPersonController";
         const string StarterPlayer = StarterDir + "/Prefabs/PlayerArmature.prefab";
         const string StarterFollowCam = StarterDir + "/Prefabs/PlayerFollowCamera.prefab";
@@ -179,7 +179,7 @@ namespace ImperialRome.EditorTools
                 {
                     var v = p.Groups[1].Value.Split(',').Select(s => float.Parse(s.Trim(), CultureInfo.InvariantCulture)).ToArray();
                     if (v.Length < 5) continue;
-                    if (asset.StartsWith("SM_Char") && RomeCrowd.TryPlace(asset, B2U(v[0], v[1], v[2]), -v[3] * Mathf.Rad2Deg, v[4], parent)) { n++; continue; }
+                    if ((asset.StartsWith("SM_Char") || asset.StartsWith("SM_Animal")) && RomeCrowd.TryPlace(asset, B2U(v[0], v[1], v[2]), -v[3] * Mathf.Rad2Deg, v[4], parent)) { n++; continue; }
                     var go = Object.Instantiate(src.gameObject, parent);
                     go.name = asset;
                     go.transform.SetPositionAndRotation(B2U(v[0], v[1], v[2]), Quaternion.Euler(0f, -v[3] * Mathf.Rad2Deg, 0f) * src.rotation);

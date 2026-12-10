@@ -349,6 +349,7 @@ namespace ImperialRome.EditorTools
             AssetDatabase.SaveAssets();
 
             RomeAtmosphere.Apply();
+            RomeSky.Apply();
 
             var boot = GameObject.Find("GameBootstrap");
             if (boot == null) boot = new GameObject("GameBootstrap");

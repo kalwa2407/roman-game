@@ -69,6 +69,7 @@ namespace ImperialRome.EditorTools
         public static void Begin(Material heroMaterial)
         {
             heroMat = heroMaterial;
+            RemapRiggedMaterials();
             Placed = 0;
             ctrlCache.Clear();
             Directory.CreateDirectory(CtrlDir);
@@ -79,6 +80,32 @@ namespace ImperialRome.EditorTools
                     ? Directory.GetFiles(CrowdDir, role + "*.fbx").Select(p => AssetDatabase.LoadAssetAtPath<GameObject>(p.Replace('\\', '/'))).Where(g => g != null).ToList()
                     : new List<GameObject>();
                 realistic[role] = list;
+            }
+        }
+
+        /// The rigged exports carry untextured material slots; point them at the textured kit materials of the same name.
+        public static void RemapRiggedMaterials()
+        {
+            var kitMats = new Dictionary<string, Material>();
+            foreach (var kit in new[] { "IR_Kit_Characters", "IR_Kit_Animals", "IR_Kit_Props" })
+                foreach (var m in AssetDatabase.LoadAllAssetsAtPath($"{Root}/Models/FBX/{kit}.fbx").OfType<Material>())
+                    if (!kitMats.ContainsKey(m.name)) kitMats[m.name] = m;
+            foreach (var path in Directory.GetFiles(RigDir, "*.fbx").Select(p => p.Replace('\\', '/')))
+            {
+                var imp = AssetImporter.GetAtPath(path) as ModelImporter;
+                if (imp == null) continue;
+                var names = new HashSet<string>(AssetDatabase.LoadAllAssetsAtPath(path).OfType<Material>().Select(m => m.name));
+                foreach (var kv in imp.GetExternalObjectMap()) if (kv.Key.type == typeof(Material)) names.Add(kv.Key.name);
+                bool changed = false;
+                foreach (var n in names)
+                {
+                    string key = n.Split('.')[0];
+                    if (!kitMats.TryGetValue(key, out var km)) continue;
+                    var id = new AssetImporter.SourceAssetIdentifier(typeof(Material), n);
+                    if (imp.GetExternalObjectMap().TryGetValue(id, out var cur) && cur == km) continue;
+                    imp.AddRemap(id, km); changed = true;
+                }
+                if (changed) imp.SaveAndReimport();
             }
         }
 
