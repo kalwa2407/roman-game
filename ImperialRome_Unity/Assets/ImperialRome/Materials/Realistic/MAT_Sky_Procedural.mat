@@ -27,7 +27,7 @@ Material:
     m_Ints: []
     m_Floats:
     - _AtmosphereThickness: 1.25
-    - _Exposure: 1
+    - _Exposure: 1.05
     - _SunDisk: 2
     - _SunSize: 0.035
     - _SunSizeConvergence: 6
