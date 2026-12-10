@@ -208,3 +208,15 @@ ImperialRome_Unity/Assets/Starter Assets.meta
 ImperialRome_Unity/Assets/ImperialRome/Textures/PBR/
 ImperialRome_Unity/Assets/ImperialRome/Textures/PBR.meta
 ImperialRome_Unity/Captures/
+
+# Only our own Unity folders are tracked; every Asset Store pack stays local (own licence per user)
+ImperialRome_Unity/Assets/*
+!ImperialRome_Unity/Assets/ImperialRome/
+!ImperialRome_Unity/Assets/ImperialRome.meta
+!ImperialRome_Unity/Assets/Settings/
+!ImperialRome_Unity/Assets/Settings.meta
+!ImperialRome_Unity/Assets/Scenes/
+!ImperialRome_Unity/Assets/Scenes.meta
+!ImperialRome_Unity/Assets/InputSystem_Actions.inputactions*
+ImperialRome_Unity/Assets/ImperialRome/Textures/PBR/
+ImperialRome_Unity/Assets/ImperialRome/Textures/PBR.meta
