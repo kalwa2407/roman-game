@@ -185,3 +185,21 @@ ImperialRome_Unity/*.sln
 # Large art (source of truth = Blender project); move to Git LFS later
 ImperialRome_Unity/Assets/ImperialRome/Models/
 ImperialRome_Unity/Assets/ImperialRome/Textures/
+
+# Third-party Asset Store packs (each user downloads under their own licence)
+ImperialRome_Unity/Assets/3D Characters Zombie*/
+ImperialRome_Unity/Assets/3D Characters Zombie*.meta
+ImperialRome_Unity/Assets/DoubleL/
+ImperialRome_Unity/Assets/DoubleL.meta
+ImperialRome_Unity/Assets/Kevin Iglesias/
+ImperialRome_Unity/Assets/Kevin Iglesias.meta
+ImperialRome_Unity/Assets/RetroStyleGames/
+ImperialRome_Unity/Assets/RetroStyleGames.meta
+ImperialRome_Unity/Assets/TransformAnimation SxB_V2/
+ImperialRome_Unity/Assets/TransformAnimation SxB_V2.meta
+ImperialRome_Unity/Assets/UrsaAnimation/
+ImperialRome_Unity/Assets/UrsaAnimation.meta
+ImperialRome_Unity/Assets/Resources/
+ImperialRome_Unity/Assets/Resources.meta
+ImperialRome_Unity/Assets/Starter Assets/
+ImperialRome_Unity/Assets/Starter Assets.meta

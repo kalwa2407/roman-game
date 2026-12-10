@@ -21,6 +21,15 @@ public class CharacterImportSettings : AssetPostprocessor
         mi.importAnimation = true;
     }
 
+    void OnPreprocessTexture()
+    {
+        if (!IsCharacter(assetPath)) return;
+        var ti = (TextureImporter)assetImporter;
+        if (assetPath.Contains("Normal")) ti.textureType = TextureImporterType.NormalMap;
+        if (assetPath.Contains("MetallicRoughness")) ti.sRGBTexture = false;
+        ti.maxTextureSize = 4096;
+    }
+
     void OnPreprocessAnimation()
     {
         if (!IsCharacter(assetPath)) return;

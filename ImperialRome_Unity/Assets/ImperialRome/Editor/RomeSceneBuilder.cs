@@ -28,7 +28,12 @@ namespace ImperialRome.EditorTools
         static readonly Vector3 SpawnBlender = new Vector3(11.3f, 32.5f, 7.4f);   // forum plaza (Blender x, y, z)
 
         // bump to make every open editor rebuild Rome_Main once after the scripts change
-        const int BuildVersion = 2;
+        const int BuildVersion = 5;
+        const string StarterDir = "Assets/Starter Assets/Runtime/ThirdPersonController";
+        const string StarterPlayer = StarterDir + "/Prefabs/PlayerArmature.prefab";
+        const string StarterFollowCam = StarterDir + "/Prefabs/PlayerFollowCamera.prefab";
+        const string StarterMainCam = StarterDir + "/Prefabs/MainCamera.prefab";
+        static bool StarterAvailable => File.Exists(StarterPlayer) && File.Exists(StarterFollowCam) && File.Exists(StarterMainCam);
         const string VersionKey = "IR_RomeMain_BuildVersion";
 
         static RomeSceneBuilder()
@@ -68,16 +73,21 @@ namespace ImperialRome.EditorTools
                 EditorUtility.DisplayProgressBar("Imperial Rome", "Backdrop cards", 0.8f);
                 PlaceBackdrops();
                 EditorUtility.DisplayProgressBar("Imperial Rome", "Hero + camera", 0.9f);
-                var hero = PlaceHero();
-                SetupCamera(hero);
+                GameObject hero = null;
+                if (StarterAvailable) hero = PlaceStarterPlayer();
+                if (hero == null)
+                {
+                    hero = PlaceHero();
+                    SetupCamera(hero);
+                }
 
                 EditorSceneManager.SaveScene(scene, ScenePath);
                 var list = EditorBuildSettings.scenes.Where(s => s.path != ScenePath).ToList();
                 list.Insert(0, new EditorBuildSettingsScene(ScenePath, true));
                 EditorBuildSettings.scenes = list.ToArray();
                 EditorPrefs.SetInt(VersionKey, BuildVersion);
+                Debug.Log($"[ImperialRome] Rome_Main built: city={(city ? city.name : "MISSING")}, instances={inst}, player={(hero ? hero.name : "MISSING")}. Press Play: WASD move, Shift run, Space jump, mouse look, Esc frees cursor.");
                 EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
-                Debug.Log($"[ImperialRome] Rome_Main built: city={(city ? city.name : "MISSING")}, instances={inst}, hero={(hero ? "ok" : "MISSING")}. Press Play: WASD move, Shift run, Space jump, mouse look, Esc frees cursor.");
             }
             catch (System.Exception e)
             {
@@ -124,7 +134,7 @@ namespace ImperialRome.EditorTools
                 var go = mf.gameObject;
                 GameObjectUtility.SetStaticEditorFlags(go, StaticEditorFlags.BatchingStatic | StaticEditorFlags.OccluderStatic |
                                                            StaticEditorFlags.OccludeeStatic | StaticEditorFlags.ReflectionProbeStatic);
-                if (go.name.StartsWith("SM_Water") || go.name.StartsWith("SM_Sky") || go.name.Contains("Cloud") || mf.sharedMesh == null) continue;
+                if (go.name.StartsWith("SM_Water") || go.name.StartsWith("SM_Seabed") || go.name.StartsWith("SM_Sky") || go.name.Contains("Cloud") || mf.sharedMesh == null) continue;
                 var mc = go.AddComponent<MeshCollider>();
                 mc.sharedMesh = mf.sharedMesh;
             }
@@ -316,6 +326,154 @@ namespace ImperialRome.EditorTools
             var ctrl = BuildController();
             if (ctrl != null) anim.runtimeAnimatorController = ctrl;
             return hero;
+        }
+
+        // ------------------------------------------------------------------ Starter Assets player
+        // Unity's Starter Assets Third Person controller (its Idle/Walk/Run/Jump/Land clips are Humanoid),
+        // with the Kyle robot body swapped for the Legatus, and a Cinemachine over-the-shoulder camera.
+        // first clear, flat spot on a spiral around the forum centre (not in the fountain, not in water)
+        static Vector3 SpawnPoint()
+        {
+            Physics.SyncTransforms();
+            for (int i = 0; i < 80; i++)
+            {
+                float r = i == 0 ? 0f : 4f + i * 0.6f;
+                float a = i * 2.4f;
+                Vector3 b = new Vector3(SpawnBlender.x + r * Mathf.Cos(a), SpawnBlender.y + r * Mathf.Sin(a), SpawnBlender.z + 30f);
+                Vector3 top = B2U(b.x, b.y, b.z);
+                if (!Physics.Raycast(top, Vector3.down, out RaycastHit hit, 200f)) continue;
+                string n = hit.collider.name;
+                if (n.Contains("Fountain") || n.Contains("Water") || n.Contains("Basin") || hit.normal.y < 0.95f) continue;
+                Vector3 feet = hit.point + Vector3.up * 0.05f;
+                if (Physics.CheckCapsule(feet + Vector3.up * 0.4f, feet + Vector3.up * 1.6f, 0.45f)) continue;
+                return feet;
+            }
+            return B2U(SpawnBlender.x, SpawnBlender.y, SpawnBlender.z + 0.3f);
+        }
+
+        static void SetProp(Object target, string path, System.Action<SerializedProperty> set)
+        {
+            var so = new SerializedObject(target);
+            var p = so.FindProperty(path);
+            if (p == null) { Debug.LogWarning($"[ImperialRome] {target.GetType().Name}.{path} not found"); return; }
+            set(p);
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        static Component FindComponent(GameObject go, string typeName) =>
+            go.GetComponentsInChildren<Component>(true).FirstOrDefault(c => c != null && c.GetType().Name == typeName);
+
+        // URP Lit material from the textures extracted out of the Tripo GLB (the FBX's embedded ones came in white)
+        static Material HeroMaterial()
+        {
+            const string dir = Root + "/Characters/Hero/Textures";
+            var bc = AssetDatabase.LoadAssetAtPath<Texture2D>(dir + "/T_Hero_BaseColor.jpg");
+            if (bc == null) return null;
+            string path = Root + "/Characters/Hero/MAT_Hero_Legatus.mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null)
+            {
+                mat = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            mat.SetTexture("_BaseMap", bc);
+            mat.SetColor("_BaseColor", Color.white);
+            var nrm = AssetDatabase.LoadAssetAtPath<Texture2D>(dir + "/T_Hero_Normal.jpg");
+            if (nrm != null)
+            {
+                mat.SetTexture("_BumpMap", nrm);
+                mat.SetFloat("_BumpScale", 1f);
+                mat.EnableKeyword("_NORMALMAP");
+            }
+            mat.SetFloat("_Metallic", 0.15f);
+            mat.SetFloat("_Smoothness", 0.35f);
+            mat.SetFloat("_Cull", 0f);
+            EditorUtility.SetDirty(mat);
+            AssetDatabase.SaveAssets();
+            return mat;
+        }
+
+        static GameObject PlaceStarterPlayer()
+        {
+            var playerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(StarterPlayer);
+            var heroPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(HeroFbx);
+            var avatar = AssetDatabase.LoadAllAssetsAtPath(HeroFbx).OfType<Avatar>().FirstOrDefault();
+            if (playerPrefab == null || heroPrefab == null || avatar == null || !avatar.isHuman)
+            {
+                Debug.LogWarning("[ImperialRome] Starter Assets or hero avatar missing - using the built-in controller instead.");
+                return null;
+            }
+
+            // player: Starter prefab, Kyle body removed, Legatus body added
+            var player = (GameObject)PrefabUtility.InstantiatePrefab(playerPrefab);
+            PrefabUtility.UnpackPrefabInstance(player, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+            player.name = "Player_Legatus";
+            foreach (var n in new[] { "Geometry", "Skeleton" })
+            {
+                var t = player.transform.Find(n);
+                if (t != null) Object.DestroyImmediate(t.gameObject);
+            }
+            var body = (GameObject)PrefabUtility.InstantiatePrefab(heroPrefab, player.transform);
+            PrefabUtility.UnpackPrefabInstance(body, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+            body.name = "Legatus_Body";
+            body.transform.localPosition = Vector3.zero;
+            body.transform.localRotation = Quaternion.identity;
+            var bodyAnim = body.GetComponent<Animator>();
+            if (bodyAnim != null) Object.DestroyImmediate(bodyAnim);
+            var heroMat = HeroMaterial();
+            foreach (var r in body.GetComponentsInChildren<SkinnedMeshRenderer>())
+            {
+                r.updateWhenOffscreen = true;
+                if (heroMat != null) r.sharedMaterials = Enumerable.Repeat(heroMat, r.sharedMaterials.Length).ToArray();
+            }
+
+            var anim = player.GetComponent<Animator>();
+            anim.avatar = avatar;
+            anim.applyRootMotion = false;
+            anim.Rebind();
+            player.transform.position = SpawnPoint();
+
+            // cameras: replace the default camera with the Starter brain camera + follow camera
+            var oldCam = Camera.main;
+            if (oldCam != null) Object.DestroyImmediate(oldCam.gameObject);
+            var mainCam = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(StarterMainCam));
+            mainCam.name = "MainCamera";
+            var cam = mainCam.GetComponent<Camera>();
+            cam.farClipPlane = 20000f;
+            if (mainCam.GetComponent<AudioListener>() == null) mainCam.AddComponent<AudioListener>();
+
+            var follow = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(StarterFollowCam));
+            follow.name = "PlayerFollowCamera_OverShoulder";
+            var camRoot = player.transform.Find("PlayerCameraRoot");
+            var vcam = FindComponent(follow, "CinemachineCamera");
+            var tpf = FindComponent(follow, "CinemachineThirdPersonFollow");
+            if (vcam != null)
+            {
+                SetProp(vcam, "Target.TrackingTarget", p => p.objectReferenceValue = camRoot);
+                SetProp(vcam, "Lens.FieldOfView", p => p.floatValue = 50f);
+                SetProp(vcam, "Lens.FarClipPlane", p => p.floatValue = 20000f);
+                SetProp(vcam, "Lens.NearClipPlane", p => p.floatValue = 0.1f);
+            }
+            if (tpf != null)
+            {
+                // God-of-War style: close, right shoulder, hero on the left third of the screen
+                SetProp(tpf, "ShoulderOffset", p => p.vector3Value = new Vector3(0.75f, 0.1f, 0f));
+                SetProp(tpf, "VerticalArmLength", p => p.floatValue = 0.25f);
+                SetProp(tpf, "CameraSide", p => p.floatValue = 1f);
+                SetProp(tpf, "CameraDistance", p => p.floatValue = 2.4f);
+                SetProp(tpf, "Damping", p => p.vector3Value = new Vector3(0.1f, 0.3f, 0.3f));
+            }
+            var noise = FindComponent(follow, "CinemachineBasicMultiChannelPerlin");
+            if (noise != null) SetProp(noise, "AmplitudeGain", p => p.floatValue = 0.25f);
+
+            var tpc = FindComponent(player, "ThirdPersonController");
+            if (tpc != null)
+            {
+                SetProp(tpc, "MoveSpeed", p => p.floatValue = 2.0f);
+                SetProp(tpc, "SprintSpeed", p => p.floatValue = 5.3f);
+            }
+            if (camRoot != null) camRoot.localPosition = new Vector3(0f, 1.5f, 0f);
+            return player;
         }
 
         static void SetupCamera(GameObject hero)
