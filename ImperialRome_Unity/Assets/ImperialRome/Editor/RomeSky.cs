@@ -21,8 +21,10 @@ namespace ImperialRome.EditorTools
             ConfigureRenderer();
 
             var sun = RenderSettings.sun != null ? RenderSettings.sun : Object.FindObjectsByType<Light>(FindObjectsInactive.Include).FirstOrDefault(l => l.type == LightType.Directional);
-            var moonGo = GameObject.Find("Moon") ?? new GameObject("Moon");
-            var moon = moonGo.GetComponent<Light>() ?? moonGo.AddComponent<Light>();
+            var moonGo = GameObject.Find("Moon");
+            if (moonGo == null) moonGo = new GameObject("Moon");
+            var moon = moonGo.GetComponent<Light>();
+            if (moon == null) moon = moonGo.AddComponent<Light>();
             moon.type = LightType.Directional;
             moon.shadows = LightShadows.Soft;
             moon.intensity = 0f;

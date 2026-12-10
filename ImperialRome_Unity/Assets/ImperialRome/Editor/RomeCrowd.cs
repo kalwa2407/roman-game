@@ -19,6 +19,19 @@ namespace ImperialRome.EditorTools
         const string CtrlDir = Root + "/Characters/Controllers";
         const string StarterAnims = "Assets/Starter Assets/Runtime/ThirdPersonController/Character/Animations";
         const string ChickenPrefab = "Assets/ithappy/Animals_FREE/Prefabs/Chicken_001.prefab";
+        const string IthappyDir = "Assets/ithappy/Animals_FREE";
+        const string AADir = "Assets/AA_UniversalCharacter/Prefabs";
+        const string AAHelmet = "Assets/AA_UniversalCharacter/Prefabs/Props/Helmet_AA_001.prefab";
+        const string KevinDir = "Assets/Kevin Iglesias/Human Animations/Animations";
+        const string DialogueDir = "Assets/DoubleL/FBX Unity/NPC/Dialogue";
+        static readonly HashSet<string> FemaleRigs = new HashSet<string> { "IR_Char_CitizenF", "IR_Char_MerchantF", "IR_Char_WomanJar" };
+        // ithappy animals: rig key -> (prefab name, target height m)
+        static readonly Dictionary<string, (string prefab, float height)> Ithappy = new Dictionary<string, (string, float)>
+        {
+            { "ithappy:horse", ("Horse_001", 2.25f) },
+            { "ithappy:dog",   ("Dog_001",   0.65f) },
+            { "ithappy:chicken", ("Chicken_001", 0.38f) },
+        };
 
         struct Spec
         {
@@ -52,13 +65,13 @@ namespace ImperialRome.EditorTools
             new Spec("SM_Char_Worker_Amphora_Walk",  "Worker",    "IR_Char_WorkerAmphora","CarryShoulder", true, 1.0f),
             new Spec("SM_Char_Worker_Basket_Walk",   "Worker",    "IR_Char_WorkerBasket", "CarryHead", true, 1.0f),
             new Spec("SM_Animal_Horse_Harnessed",    null,        "IR_Animal_HorseHarness","Idle", alt: "Graze"),
-            new Spec("SM_Animal_Horse",              null,        "IR_Animal_Horse",      "Graze", alt: "Walk*"),
+            new Spec("SM_Animal_Horse",              null,        "ithappy:horse",        "Graze", alt: "Walk*"),
             new Spec("SM_Animal_Donkey",             null,        "IR_Animal_Donkey",     "Graze", alt: "Walk*"),
             new Spec("SM_Animal_Ox",                 null,        "IR_Animal_Ox",         "Graze", alt: "Idle"),
             new Spec("SM_Animal_Sheep",              null,        "IR_Animal_Sheep",      "Graze", alt: "Walk*"),
             new Spec("SM_Animal_Goat",               null,        "IR_Animal_Goat",       "Graze", alt: "Walk*"),
-            new Spec("SM_Animal_Dog",                null,        "IR_Animal_Dog",        "Idle", alt: "Walk*"),
-            new Spec("SM_Animal_Chicken",            null,        "ithappy:chicken",      "", true, 0.4f, 5f),
+            new Spec("SM_Animal_Dog",                null,        "ithappy:dog",          "Idle", alt: "Walk*"),
+            new Spec("SM_Animal_Chicken",            null,        "ithappy:chicken",      "Idle", true, 0.4f, 5f),
         };
 
         static readonly Dictionary<string, RuntimeAnimatorController> ctrlCache = new Dictionary<string, RuntimeAnimatorController>();
@@ -138,6 +151,163 @@ namespace ImperialRome.EditorTools
             return ctrl;
         }
 
+        static RuntimeAnimatorController ControllerForClips(string name, IEnumerable<string> clipPaths)
+        {
+            string key = "clip|" + name;
+            if (ctrlCache.TryGetValue(key, out var c)) return c;
+            var clip = clipPaths.Select(p => AssetDatabase.LoadAllAssetsAtPath(p).OfType<AnimationClip>().FirstOrDefault(x => !x.name.StartsWith("__preview")))
+                                .FirstOrDefault(x => x != null);
+            if (clip == null) { ctrlCache[key] = null; return null; }
+            string path = $"{CtrlDir}/{name}.controller";
+            AssetDatabase.DeleteAsset(path);
+            var ctrl = AnimatorController.CreateAnimatorControllerAtPath(path);
+            var sm = ctrl.layers[0].stateMachine;
+            var st = sm.AddState("Play");
+            st.motion = clip;
+            sm.defaultState = st;
+            if (!clip.isLooping)
+            {
+                var t = st.AddTransition(st);
+                t.hasExitTime = true; t.exitTime = 0.97f; t.duration = 0.15f;
+            }
+            ctrlCache[key] = ctrl;
+            return ctrl;
+        }
+
+        /// Humanoid clip per behaviour, from packs already in the project (Kevin Iglesias, DoubleL, Starter Assets).
+        static RuntimeAnimatorController HumanController(string clipKey, bool female)
+        {
+            string g = female ? "Female" : "Male", h = female ? "HumanF" : "HumanM";
+            string idle = $"{KevinDir}/{g}/Idles/{h}@Idle01.fbx";
+            switch (clipKey)
+            {
+                case "Walk": case "March": case "CarryHead": case "CarryShoulder":
+                    return ControllerForClips("AA_Walk", new[] { $"{StarterAnims}/Locomotion--Walk_N.anim.fbx" });
+                case "Talk":
+                    int i = Random.Range(1, 6);
+                    return ControllerForClips($"AA_Talk{i}", new[] { $"{DialogueDir}/Dialogue_{i}.fbx", idle });
+                case "Guard":
+                    return ControllerForClips($"AA_{h}_Guard", new[] { $"{KevinDir}/{g}/Combat/1H/{h}@CombatIdle1H01.fbx", idle });
+                case "Train":
+                    bool shield = Random.value < 0.5f;
+                    return ControllerForClips($"AA_{h}_Train{(shield ? "S" : "A")}", new[] { shield ? $"{KevinDir}/{g}/Combat/Shield/{h}@AttackShield01.fbx" : $"{KevinDir}/{g}/Combat/1H/{h}@Attack1H01_R.fbx", idle });
+                default:
+                    return ControllerForClips($"AA_{h}_Idle", new[] { idle });
+            }
+        }
+
+        static void StripForeignComponents(GameObject go)
+        {
+            foreach (var mb in go.GetComponentsInChildren<MonoBehaviour>(true)) Object.DestroyImmediate(mb);
+            foreach (var cc in go.GetComponentsInChildren<CharacterController>(true)) Object.DestroyImmediate(cc);
+            foreach (var rb in go.GetComponentsInChildren<Rigidbody>(true)) Object.DestroyImmediate(rb);
+            foreach (var col in go.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(col);
+        }
+
+        static void FitHeight(GameObject go, float height)
+        {
+            var rs = go.GetComponentsInChildren<Renderer>();
+            if (rs.Length == 0) return;
+            var b = rs[0].bounds; foreach (var r in rs) b.Encapsulate(r.bounds);
+            if (b.size.y > 0.01f) go.transform.localScale *= height / b.size.y;
+        }
+
+        static GameObject Spawn(GameObject src, string asset, Vector3 pos, float yawDeg, Transform parent)
+        {
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(src, parent);
+            PrefabUtility.UnpackPrefabInstance(go, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+            go.name = asset.Replace("SM_", "NPC_");
+            go.transform.SetPositionAndRotation(pos, Quaternion.Euler(0f, yawDeg, 0f) * src.transform.rotation);
+            return go;
+        }
+
+        static void Finish(GameObject go, Spec spec, bool walker)
+        {
+            foreach (var r in go.GetComponentsInChildren<SkinnedMeshRenderer>()) r.updateWhenOffscreen = false;
+            var agent = go.AddComponent<ImperialRome.CrowdAgent>();
+            agent.walker = walker;
+            agent.speed = walker ? spec.speed * Random.Range(0.9f, 1.1f) : 0f;
+            agent.leash = spec.leash;
+            Placed++;
+        }
+
+        /// AA Universal Character (modular, Humanoid): 2 male + 2 female outfits, armour only on soldiers.
+        static bool PlaceAA(Spec spec, string asset, string clipKey, bool walker, Vector3 pos, float yawDeg, float scale, Transform parent)
+        {
+            bool female = FemaleRigs.Contains(spec.rig);
+            string set = Random.value < 0.5f ? "001" : "002";
+            var src = AssetDatabase.LoadAssetAtPath<GameObject>($"{AADir}/{(female ? "F" : "M")}_AA_{set}.prefab");
+            if (src == null) return false;
+            var go = Spawn(src, asset, pos, yawDeg, parent);
+            StripForeignComponents(go);
+
+            bool soldier = spec.role == "Legionary";
+            bool robed = spec.role == "Senator" || spec.role == "Priest";
+            foreach (var t in go.GetComponentsInChildren<Transform>(true))
+            {
+                string n = t.name;
+                if (!soldier && (n.StartsWith("Pauldron") || n.StartsWith("Elbow_") || n.StartsWith("Knee_"))) t.gameObject.SetActive(false);
+                if (!soldier && !robed && n.StartsWith("Cape")) t.gameObject.SetActive(Random.value < 0.15f);
+                if (n.StartsWith("Facial_Hair")) t.gameObject.SetActive(!female && Random.value < (robed ? 0.8f : 0.5f));
+            }
+            go.transform.localScale = Vector3.one;
+            FitHeight(go, (female ? 1.66f : 1.78f) * Mathf.Clamp(scale, 0.94f, 1.06f) * Random.Range(0.96f, 1.04f));
+
+            var anim = go.GetComponent<Animator>(); if (anim == null) anim = go.AddComponent<Animator>();
+            var ctrl = HumanController(clipKey, female) ?? HumanController("Idle", female);
+            if (ctrl == null) { Object.DestroyImmediate(go); return false; }
+            anim.runtimeAnimatorController = ctrl;
+            anim.applyRootMotion = false;
+            anim.cullingMode = AnimatorCullingMode.CullCompletely;
+
+            if (soldier)
+            {
+                var helmetSrc = AssetDatabase.LoadAssetAtPath<GameObject>(AAHelmet);
+                var head = anim.isHuman ? anim.GetBoneTransform(HumanBodyBones.Head) : null;
+                if (helmetSrc != null && head != null)
+                {
+                    var helm = (GameObject)PrefabUtility.InstantiatePrefab(helmetSrc, go.transform);
+                    PrefabUtility.UnpackPrefabInstance(helm, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+                    helm.transform.localPosition = Vector3.zero; helm.transform.localRotation = Quaternion.identity; helm.transform.localScale = Vector3.one;
+                    var hb = helm.GetComponentInChildren<Renderer>().bounds;
+                    // modelled at origin -> sit it on the head bone; modelled in place -> keep
+                    if (hb.center.y - go.transform.position.y < 0.5f * go.transform.lossyScale.y)
+                        helm.transform.position = head.position + (helm.transform.position - hb.center) + Vector3.up * 0.08f * go.transform.lossyScale.y;
+                    helm.transform.SetParent(head, true);
+                    foreach (var col in helm.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(col);
+                }
+            }
+            Finish(go, spec, walker);
+            return true;
+        }
+
+        /// ithappy animals (Generic rig, .anim clips): idle / eat / walk
+        static bool PlaceIthappy(Spec spec, string asset, string clipKey, bool walker, Vector3 pos, float yawDeg, Transform parent)
+        {
+            var (prefab, height) = Ithappy[spec.rig];
+            var src = AssetDatabase.LoadAssetAtPath<GameObject>($"{IthappyDir}/Prefabs/{prefab}.prefab");
+            if (src == null) return false;
+            var go = Spawn(src, asset, pos, yawDeg, parent);
+            StripForeignComponents(go);
+            go.transform.localScale = Vector3.one;
+            FitHeight(go, height * Random.Range(0.92f, 1.06f));
+
+            string clipDir = $"{IthappyDir}/Animations/Other_Animations";
+            string animal = prefab.Split('_')[0];
+            var walkClip = Directory.GetFiles(clipDir, animal + "_*walk.anim").Select(p => p.Replace('\\', '/')).FirstOrDefault();
+            var idleClip = Directory.GetFiles(clipDir, animal + "_*idle.anim").Select(p => p.Replace('\\', '/')).FirstOrDefault();
+            var eatClip  = Directory.GetFiles(clipDir, animal + "_*eat.anim").Select(p => p.Replace('\\', '/')).FirstOrDefault();
+            string pick = walker ? walkClip : clipKey == "Graze" && eatClip != null ? eatClip : idleClip;
+            var anim = go.GetComponentInChildren<Animator>(); if (anim == null) anim = go.AddComponent<Animator>();
+            var ctrl = pick != null ? ControllerForClips($"ithappy_{Path.GetFileNameWithoutExtension(pick)}", new[] { pick }) : null;
+            if (ctrl == null) { Object.DestroyImmediate(go); return false; }
+            anim.runtimeAnimatorController = ctrl;
+            anim.applyRootMotion = false;
+            anim.cullingMode = AnimatorCullingMode.CullCompletely;
+            Finish(go, spec, walker);
+            return true;
+        }
+
         /// true when an animated character/animal was placed (caller then skips the static figure)
         public static bool TryPlace(string asset, Vector3 pos, float yawDeg, float scale, Transform parent)
         {
@@ -153,6 +323,10 @@ namespace ImperialRome.EditorTools
                 clipKey = spec.alt.TrimEnd('*');
                 if (spec.alt.EndsWith("*")) walker = true;
             }
+
+            if (Ithappy.ContainsKey(spec.rig)) return PlaceIthappy(spec, asset, clipKey, walker, pos, yawDeg, parent);
+            bool hasRealistic = spec.role != null && realistic.TryGetValue(spec.role, out var rl) && rl.Count > 0;
+            if (spec.role != null && !hasRealistic && PlaceAA(spec, asset, clipKey, walker, pos, yawDeg, scale, parent)) return true;
 
             GameObject src; string modelPath; bool humanoid = false, isHero = false;
             if (spec.rig == "ithappy:chicken")
