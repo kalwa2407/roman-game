@@ -28,7 +28,7 @@ namespace ImperialRome.EditorTools
         static readonly Vector3 SpawnBlender = new Vector3(11.3f, 32.5f, 7.4f);   // forum plaza (Blender x, y, z)
 
         // bump to make every open editor rebuild Rome_Main once after the scripts change
-        const int BuildVersion = 12;
+        const int BuildVersion = 13;
         const string StarterDir = "Assets/Starter Assets/Runtime/ThirdPersonController";
         const string StarterPlayer = StarterDir + "/Prefabs/PlayerArmature.prefab";
         const string StarterFollowCam = StarterDir + "/Prefabs/PlayerFollowCamera.prefab";

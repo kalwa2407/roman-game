@@ -79,7 +79,7 @@ namespace ImperialRome.EditorTools
                 SetF("m_ShadowDistance", 180f);
                 SetI("m_MainLightShadowmapResolution", 4096);
                 SetI("m_ShadowCascadeCount", 4);
-                SetI("m_MSAA", 4);
+                SetI("m_MSAA", 1);   // TAA on the camera needs MSAA off
                 SetI("m_ColorGradingMode", 1);   // HDR grading
                 SetI("m_SoftShadowQuality", 3);
                 SetI("m_SoftShadowsSupported", 1);
@@ -340,9 +340,14 @@ namespace ImperialRome.EditorTools
             var ca = Comp<ColorAdjustments>(); ca.postExposure.Override(-0.15f); ca.contrast.Override(16f); ca.saturation.Override(6f);
             var wb = Comp<WhiteBalance>(); wb.temperature.Override(7f); wb.tint.Override(2f);
             var smh = Comp<ShadowsMidtonesHighlights>(); smh.shadows.Override(new Vector4(0.97f, 0.99f, 1.06f, 0f)); smh.highlights.Override(new Vector4(1.04f, 1.0f, 0.95f, 0f));
+            var mb = Comp<MotionBlur>(); mb.mode.Override(MotionBlurMode.CameraOnly); mb.intensity.Override(0.18f); mb.quality.Override(MotionBlurQuality.Medium);
             var vg = Comp<Vignette>(); vg.intensity.Override(0.2f); vg.smoothness.Override(0.45f);
             EditorUtility.SetDirty(prof);
             AssetDatabase.SaveAssets();
+
+            var boot = GameObject.Find("GameBootstrap");
+            if (boot == null) boot = new GameObject("GameBootstrap");
+            if (boot.GetComponent<ImperialRome.GameBootstrap>() == null) boot.AddComponent<ImperialRome.GameBootstrap>();
 
             var volGo = GameObject.Find("PostFX_Realistic");
             if (volGo == null) volGo = new GameObject("PostFX_Realistic");
@@ -354,8 +359,9 @@ namespace ImperialRome.EditorTools
             {
                 var data = cam.GetUniversalAdditionalCameraData();
                 data.renderPostProcessing = true;
-                data.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+                data.antialiasing = AntialiasingMode.TemporalAntiAliasing;   // smooth, shimmer-free edges
                 data.antialiasingQuality = AntialiasingQuality.High;
+                data.taaSettings.quality = TemporalAAQuality.High;
                 data.renderShadows = true;
                 cam.clearFlags = CameraClearFlags.Skybox;
                 cam.allowHDR = true;

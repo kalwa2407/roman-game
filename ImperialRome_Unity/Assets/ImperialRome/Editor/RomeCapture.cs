@@ -20,12 +20,33 @@ namespace ImperialRome.EditorTools
             if (EditorApplication.timeSinceStartup < next) return;
             next = EditorApplication.timeSinceStartup + 2.0;
             if (EditorApplication.isCompiling || EditorApplication.isUpdating || EditorApplication.isPlaying) return;
+            string breq = Path.Combine(Dir, "build.txt");
+            if (File.Exists(breq)) { File.Delete(breq); BuildWindows(); return; }
             string req = Path.Combine(Dir, "request.txt");
             if (!File.Exists(req)) return;
             var lines = File.ReadAllLines(req);
             File.Delete(req);
             foreach (var l in lines) if (!string.IsNullOrWhiteSpace(l)) Shot(l.Trim());
             File.WriteAllText(Path.Combine(Dir, "done.txt"), System.DateTime.Now.ToString("HH:mm:ss"));
+        }
+
+        [MenuItem("Imperial Rome/Build Windows Game")]
+        public static void BuildWindows()
+        {
+            string outDir = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "Build", "Windows"));
+            Directory.CreateDirectory(outDir);
+            var opts = new BuildPlayerOptions
+            {
+                scenes = new[] { "Assets/ImperialRome/Scenes/Rome_Main.unity" },
+                locationPathName = Path.Combine(outDir, "ImperialRome.exe"),
+                target = BuildTarget.StandaloneWindows64,
+                options = BuildOptions.None
+            };
+            var report = UnityEditor.BuildPipeline.BuildPlayer(opts);
+            var sum = report.summary;
+            File.WriteAllText(Path.Combine(Dir, "build_result.txt"),
+                $"{sum.result} errors={sum.totalErrors} warnings={sum.totalWarnings} size={sum.totalSize / (1024 * 1024)}MB time={sum.totalTime} path={opts.locationPathName}");
+            Debug.Log($"[ImperialRome] Windows build: {sum.result}, {sum.totalSize / (1024 * 1024)} MB -> {opts.locationPathName}");
         }
 
         [MenuItem("Imperial Rome/Capture Main Camera")]

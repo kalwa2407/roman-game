@@ -143,6 +143,7 @@ MonoBehaviour:
   - {fileID: 1100495435450971723}
   - {fileID: 2362747510264925162}
   - {fileID: 8648580138500493627}
+  - {fileID: 4285257739775981712}
 --- !u!114 &1100495435450971723
 MonoBehaviour:
   m_ObjectHideFlags: 3
@@ -196,6 +197,31 @@ MonoBehaviour:
   highlightsEnd:
     m_OverrideState: 1
     m_Value: 1
+--- !u!114 &4285257739775981712
+MonoBehaviour:
+  m_ObjectHideFlags: 3
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ccf1aba9553839d41ae37dd52e9ebcce, type: 3}
+  m_Name: MotionBlur
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.MotionBlur
+  active: 1
+  mode:
+    m_OverrideState: 1
+    m_Value: 0
+  quality:
+    m_OverrideState: 1
+    m_Value: 1
+  intensity:
+    m_OverrideState: 1
+    m_Value: 0.18
+  clamp:
+    m_OverrideState: 1
+    m_Value: 0.05
 --- !u!114 &8648580138500493627
 MonoBehaviour:
   m_ObjectHideFlags: 3
