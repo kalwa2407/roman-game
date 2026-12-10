@@ -292,8 +292,8 @@ namespace ImperialRome.EditorTools
             sky.SetFloat("_SunDisk", 2f);
             sky.SetFloat("_SunSize", 0.035f);
             sky.SetFloat("_SunSizeConvergence", 6f);
-            sky.SetFloat("_AtmosphereThickness", 0.9f);
-            sky.SetColor("_SkyTint", new Color(0.46f, 0.52f, 0.62f));
+            sky.SetFloat("_AtmosphereThickness", 1.25f);
+            sky.SetColor("_SkyTint", new Color(0.50f, 0.54f, 0.58f));
             sky.SetColor("_GroundColor", new Color(0.42f, 0.40f, 0.36f));
             sky.SetFloat("_Exposure", 1.0f);
             EditorUtility.SetDirty(sky);
@@ -303,23 +303,23 @@ namespace ImperialRome.EditorTools
             {
                 sun.name = "Sun";
                 sun.type = LightType.Directional;
-                sun.color = new Color(1f, 0.92f, 0.80f);
-                sun.intensity = 1.8f;
+                sun.color = new Color(1f, 0.85f, 0.68f);
+                sun.intensity = 2.3f;
                 sun.shadows = LightShadows.Soft;
                 sun.shadowStrength = 1f;
                 sun.shadowNormalBias = 0.4f;
-                sun.transform.rotation = Quaternion.Euler(38f, -35f, 0f);
+                sun.transform.rotation = Quaternion.Euler(27f, -40f, 0f);
                 RenderSettings.sun = sun;
             }
             RenderSettings.skybox = sky;
             RenderSettings.ambientMode = AmbientMode.Skybox;
-            RenderSettings.ambientIntensity = 1.1f;
+            RenderSettings.ambientIntensity = 0.85f;
             RenderSettings.defaultReflectionMode = DefaultReflectionMode.Skybox;
             RenderSettings.reflectionIntensity = 1f;
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogDensity = 0.00009f;
-            RenderSettings.fogColor = new Color(0.70f, 0.77f, 0.85f);
+            RenderSettings.fogDensity = 0.00022f;
+            RenderSettings.fogColor = new Color(0.64f, 0.68f, 0.72f);
             DynamicGI.UpdateEnvironment();
 
             // the stylized painted sky dome would hide the physical sky
@@ -336,14 +336,19 @@ namespace ImperialRome.EditorTools
                 c.active = true; return c;
             }
             var tm = Comp<Tonemapping>(); tm.mode.Override(TonemappingMode.ACES);
-            var bl = Comp<Bloom>(); bl.threshold.Override(1.1f); bl.intensity.Override(0.35f); bl.scatter.Override(0.65f);
-            var ca = Comp<ColorAdjustments>(); ca.postExposure.Override(-0.15f); ca.contrast.Override(16f); ca.saturation.Override(6f);
-            var wb = Comp<WhiteBalance>(); wb.temperature.Override(7f); wb.tint.Override(2f);
+            var bl = Comp<Bloom>(); bl.threshold.Override(0.95f); bl.intensity.Override(0.6f); bl.scatter.Override(0.72f); bl.tint.Override(new Color(1f, 0.9f, 0.78f));
+            var ca = Comp<ColorAdjustments>(); ca.postExposure.Override(0.05f); ca.contrast.Override(24f); ca.saturation.Override(-14f);
+            var wb = Comp<WhiteBalance>(); wb.temperature.Override(-4f); wb.tint.Override(0f);
             var smh = Comp<ShadowsMidtonesHighlights>(); smh.shadows.Override(new Vector4(0.97f, 0.99f, 1.06f, 0f)); smh.highlights.Override(new Vector4(1.04f, 1.0f, 0.95f, 0f));
             var mb = Comp<MotionBlur>(); mb.mode.Override(MotionBlurMode.CameraOnly); mb.intensity.Override(0.18f); mb.quality.Override(MotionBlurQuality.Medium);
-            var vg = Comp<Vignette>(); vg.intensity.Override(0.2f); vg.smoothness.Override(0.45f);
+            var vg = Comp<Vignette>(); vg.intensity.Override(0.28f); vg.smoothness.Override(0.5f);
+            // cinematic split: teal-grey shadows, warm highlights, light film grain
+            var st = Comp<SplitToning>(); st.shadows.Override(new Color(0.36f, 0.46f, 0.55f)); st.highlights.Override(new Color(0.86f, 0.66f, 0.46f)); st.balance.Override(-15f);
+            var fg = Comp<FilmGrain>(); fg.type.Override(FilmGrainLookup.Thin1); fg.intensity.Override(0.18f); fg.response.Override(0.8f);
             EditorUtility.SetDirty(prof);
             AssetDatabase.SaveAssets();
+
+            RomeAtmosphere.Apply();
 
             var boot = GameObject.Find("GameBootstrap");
             if (boot == null) boot = new GameObject("GameBootstrap");

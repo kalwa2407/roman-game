@@ -28,7 +28,7 @@ namespace ImperialRome.EditorTools
         static readonly Vector3 SpawnBlender = new Vector3(11.3f, 32.5f, 7.4f);   // forum plaza (Blender x, y, z)
 
         // bump to make every open editor rebuild Rome_Main once after the scripts change
-        const int BuildVersion = 13;
+        const int BuildVersion = 14;
         const string StarterDir = "Assets/Starter Assets/Runtime/ThirdPersonController";
         const string StarterPlayer = StarterDir + "/Prefabs/PlayerArmature.prefab";
         const string StarterFollowCam = StarterDir + "/Prefabs/PlayerFollowCamera.prefab";
@@ -370,6 +370,31 @@ namespace ImperialRome.EditorTools
             go.GetComponentsInChildren<Component>(true).FirstOrDefault(c => c != null && c.GetType().Name == typeName);
 
         // URP Lit material from the textures extracted out of the Tripo GLB (the FBX's embedded ones came in white)
+        // glTF metal/rough (G = roughness, B = metal) -> URP mask (R = metal, A = smoothness)
+        static Texture2D HeroMask(string dir)
+        {
+            string outPath = dir + "/T_Hero_MetalSmooth_URP.png";
+            var done = AssetDatabase.LoadAssetAtPath<Texture2D>(outPath);
+            if (done != null) return done;
+            string src = dir + "/T_Hero_MetallicRoughness.png";
+            var ti = AssetImporter.GetAtPath(src) as TextureImporter;
+            if (ti == null) return null;
+            if (!ti.isReadable) { ti.isReadable = true; ti.SaveAndReimport(); }
+            var mr = AssetDatabase.LoadAssetAtPath<Texture2D>(src);
+            var px = mr.GetPixels32();
+            var o = new Color32[px.Length];
+            for (int i = 0; i < px.Length; i++)
+                o[i] = new Color32(px[i].b, 255, 0, (byte)(255 - px[i].g));
+            var t = new Texture2D(mr.width, mr.height, TextureFormat.RGBA32, true, true);
+            t.SetPixels32(o); t.Apply();
+            File.WriteAllBytes(outPath, t.EncodeToPNG());
+            Object.DestroyImmediate(t);
+            AssetDatabase.ImportAsset(outPath);
+            var oi = (TextureImporter)AssetImporter.GetAtPath(outPath);
+            oi.sRGBTexture = false; oi.maxTextureSize = 4096; oi.SaveAndReimport();
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(outPath);
+        }
+
         static Material HeroMaterial()
         {
             const string dir = Root + "/Characters/Hero/Textures";
@@ -391,8 +416,21 @@ namespace ImperialRome.EditorTools
                 mat.SetFloat("_BumpScale", 1f);
                 mat.EnableKeyword("_NORMALMAP");
             }
-            mat.SetFloat("_Metallic", 0.15f);
-            mat.SetFloat("_Smoothness", 0.35f);
+            var mask = HeroMask(dir);
+            if (mask != null)
+            {
+                // real armour response: metal plates reflect, leather/cloth stay matte
+                mat.SetTexture("_MetallicGlossMap", mask);
+                mat.EnableKeyword("_METALLICSPECGLOSSMAP");
+                mat.SetFloat("_Metallic", 1f);
+                mat.SetFloat("_Smoothness", 0.95f);
+                mat.SetFloat("_SmoothnessTextureChannel", 0);
+            }
+            else
+            {
+                mat.SetFloat("_Metallic", 0.15f);
+                mat.SetFloat("_Smoothness", 0.35f);
+            }
             mat.SetFloat("_Cull", 0f);
             EditorUtility.SetDirty(mat);
             AssetDatabase.SaveAssets();
