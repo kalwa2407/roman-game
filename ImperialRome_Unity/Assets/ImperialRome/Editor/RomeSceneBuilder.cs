@@ -28,7 +28,7 @@ namespace ImperialRome.EditorTools
         static readonly Vector3 SpawnBlender = new Vector3(11.3f, 32.5f, 7.4f);   // forum plaza (Blender x, y, z)
 
         // bump to make every open editor rebuild Rome_Main once after the scripts change
-        const int BuildVersion = 5;
+        const int BuildVersion = 8;
         const string StarterDir = "Assets/Starter Assets/Runtime/ThirdPersonController";
         const string StarterPlayer = StarterDir + "/Prefabs/PlayerArmature.prefab";
         const string StarterFollowCam = StarterDir + "/Prefabs/PlayerFollowCamera.prefab";
@@ -46,7 +46,7 @@ namespace ImperialRome.EditorTools
 
         static void WaitAndBuild()
         {
-            if (EditorApplication.isCompiling || EditorApplication.isUpdating || EditorApplication.isPlayingOrWillChangePlaymode)
+            if (EditorApplication.isCompiling || EditorApplication.isUpdating || EditorApplication.isPlaying || EditorApplication.isPlayingOrWillChangePlaymode)
             {
                 EditorApplication.delayCall += WaitAndBuild;
                 return;
@@ -66,6 +66,7 @@ namespace ImperialRome.EditorTools
                 Directory.CreateDirectory(Path.GetDirectoryName(ScenePath));
                 var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
 
+                RomeRealism.PrepareAssets();
                 SetupLighting();
                 var city = PlaceCity();
                 EditorUtility.DisplayProgressBar("Imperial Rome", "Placing scatter instances", 0.3f);
@@ -81,6 +82,7 @@ namespace ImperialRome.EditorTools
                     SetupCamera(hero);
                 }
 
+                RomeRealism.SceneLighting();
                 EditorSceneManager.SaveScene(scene, ScenePath);
                 var list = EditorBuildSettings.scenes.Where(s => s.path != ScenePath).ToList();
                 list.Insert(0, new EditorBuildSettingsScene(ScenePath, true));
