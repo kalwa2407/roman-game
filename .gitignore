@@ -173,3 +173,15 @@ $RECYCLE.BIN/
 # the project root. Anchored so a reports/ folder elsewhere stays tracked.
 /reports/
 /test-results/
+
+# Unity
+ImperialRome_Unity/[Ll]ibrary/
+ImperialRome_Unity/[Tt]emp/
+ImperialRome_Unity/[Oo]bj/
+ImperialRome_Unity/[Ll]ogs/
+ImperialRome_Unity/[Uu]ser[Ss]ettings/
+ImperialRome_Unity/*.csproj
+ImperialRome_Unity/*.sln
+# Large art (source of truth = Blender project); move to Git LFS later
+ImperialRome_Unity/Assets/ImperialRome/Models/
+ImperialRome_Unity/Assets/ImperialRome/Textures/
