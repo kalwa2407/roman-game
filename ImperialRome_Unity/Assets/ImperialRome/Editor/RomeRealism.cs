@@ -358,6 +358,13 @@ namespace ImperialRome.EditorTools
                 data.antialiasingQuality = AntialiasingQuality.High;
                 data.renderShadows = true;
                 cam.clearFlags = CameraClearFlags.Skybox;
+                cam.allowHDR = true;
+                // the Starter MainCamera is a prefab instance: changes made from script are only saved as recorded overrides
+                if (PrefabUtility.IsPartOfPrefabInstance(cam))
+                {
+                    PrefabUtility.RecordPrefabInstancePropertyModifications(cam);
+                    PrefabUtility.RecordPrefabInstancePropertyModifications(data);
+                }
             }
         }
     }
