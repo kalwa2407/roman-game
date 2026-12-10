@@ -27,16 +27,21 @@ namespace ImperialRome.EditorTools
         const string BackdropDir = Root + "/Textures/Backdrops";
         static readonly Vector3 SpawnBlender = new Vector3(11.3f, 32.5f, 7.4f);   // forum plaza (Blender x, y, z)
 
+        // bump to make every open editor rebuild Rome_Main once after the scripts change
+        const int BuildVersion = 2;
+        const string VersionKey = "IR_RomeMain_BuildVersion";
+
         static RomeSceneBuilder()
         {
-            if (File.Exists(ScenePath) || SessionState.GetBool("IR_SceneBuildTried", false)) return;
-            SessionState.SetBool("IR_SceneBuildTried", true);
+            bool stale = !File.Exists(ScenePath) || EditorPrefs.GetInt(VersionKey, 1) < BuildVersion;
+            if (!stale || SessionState.GetBool("IR_SceneBuildTried_" + BuildVersion, false)) return;
+            SessionState.SetBool("IR_SceneBuildTried_" + BuildVersion, true);
             EditorApplication.delayCall += WaitAndBuild;
         }
 
         static void WaitAndBuild()
         {
-            if (EditorApplication.isCompiling || EditorApplication.isUpdating)
+            if (EditorApplication.isCompiling || EditorApplication.isUpdating || EditorApplication.isPlayingOrWillChangePlaymode)
             {
                 EditorApplication.delayCall += WaitAndBuild;
                 return;
@@ -70,6 +75,8 @@ namespace ImperialRome.EditorTools
                 var list = EditorBuildSettings.scenes.Where(s => s.path != ScenePath).ToList();
                 list.Insert(0, new EditorBuildSettingsScene(ScenePath, true));
                 EditorBuildSettings.scenes = list.ToArray();
+                EditorPrefs.SetInt(VersionKey, BuildVersion);
+                EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
                 Debug.Log($"[ImperialRome] Rome_Main built: city={(city ? city.name : "MISSING")}, instances={inst}, hero={(hero ? "ok" : "MISSING")}. Press Play: WASD move, Shift run, Space jump, mouse look, Esc frees cursor.");
             }
             catch (System.Exception e)
@@ -317,14 +324,23 @@ namespace ImperialRome.EditorTools
             if (cam == null) return;
             cam.farClipPlane = 20000f;
             cam.nearClipPlane = 0.1f;
-            cam.fieldOfView = 55f;
+            cam.fieldOfView = 50f;
+            if (cam.GetComponent<AudioListener>() == null) cam.gameObject.AddComponent<AudioListener>();
             var tpc = cam.gameObject.AddComponent<ImperialRome.ThirdPersonCamera>();
+            // over-the-shoulder action framing
+            tpc.pivotHeight = 1.55f;
+            tpc.shoulderOffset = 0.6f;
+            tpc.distance = 2.6f;
+            tpc.minDistance = 1.2f;
+            tpc.maxDistance = 6f;
+            tpc.fieldOfView = 50f;
             if (hero != null)
             {
                 tpc.target = hero.transform;
                 hero.GetComponent<ImperialRome.ThirdPersonHero>().cameraTransform = cam.transform;
-                cam.transform.position = hero.transform.position + new Vector3(0f, 2.2f, -4.5f);
-                cam.transform.LookAt(hero.transform.position + Vector3.up * 1.5f);
+                Vector3 back = -hero.transform.forward;
+                cam.transform.position = hero.transform.position + Vector3.up * 1.7f + back * 2.6f + hero.transform.right * 0.6f;
+                cam.transform.LookAt(hero.transform.position + Vector3.up * 1.5f + hero.transform.right * 0.6f);
             }
         }
     }
